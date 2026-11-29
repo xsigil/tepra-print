@@ -702,11 +702,72 @@ func imageToRasterBytes(img *image.Gray, tapeHeightPixels int) []byte {
 	return raster
 }
 
+// printBarcodeExamples は対応しているバーコード規格の仕様とコマンド例を出力します。
+func printBarcodeExamples(w io.Writer) {
+	const examplesText = `対応バーコード規格一覧 (-barcode / -type オプション)
+================================================================================
+
+【2次元コード】
+  qr (エイリアス: qrcode)
+    規格  : QRコード (ISO/IEC 18004 モデル2 / バージョン自動選択)
+    文字種: 数字、英数字、バイナリ (UTF-8 日本語を含む任意の文字列)
+    補足  : -qr-level で誤り訂正レベルを指定可能 (L:約7%, M:約15%[既定], Q:約25%, H:約30%)
+    実行例: echo "https://example.com" | tepra-print -barcode qr
+            tepra-print -barcode qr -qr-level H -caption "管理票" -text "AST-0000001"
+
+  datamatrix (エイリアス: dm)
+    規格  : DataMatrix (ECC 200 / ISO/IEC 16022)
+    文字種: ASCII文字列・バイナリデータ (小型部品や省スペース管理向け)
+    実行例: tepra-print -barcode datamatrix -text "SN-2026-0001"
+
+【1次元バーコード】
+  code128 (エイリアス: c128)
+    規格  : CODE 128 (ISO/IEC 15417)
+    文字種: ASCII全128文字 (数字・英大文字・英小文字・記号)
+    補足  : 高密度で文字種の制限が少なく、資産管理・シリアル番号ラベルに最適
+    実行例: tepra-print -barcode code128 -text "AST-0000001"
+
+  code39 (エイリアス: c39)
+    規格  : CODE 39 (ISO/IEC 16388)
+    文字種: 数字(0-9)、英大文字(A-Z)、記号(- . $ / + % およびスペース)
+    補足  : 範囲外のASCII文字が含まれる場合は自動で拡張モード(Full ASCII)へ切替
+    実行例: tepra-print -barcode code39 -text "RACK-01A"
+
+  jan / ean (エイリアス: jan13, jan8, ean13, ean8)
+    規格  : JANコード / EANコード (JIS X 0507 / ISO/IEC 15420)
+    文字種: 数字のみ (固定長)
+            ・JAN-13 (標準): 12桁 (チェックディジット自動計算) または 13桁
+            ・JAN-8  (短縮): 7桁  (チェックディジット自動計算) または 8桁
+    実行例: tepra-print -barcode jan -text "490123456789"
+            tepra-print -barcode jan8 -text "4901234"
+
+  itf (エイリアス: 2of5)
+    規格  : Interleaved 2 of 5 (ITF)
+    文字種: 数字のみ (偶数桁が必須)
+    補足  : 物流用の集合包装コード(ITF-14等)で使用される高密度数値コード
+    実行例: tepra-print -barcode itf -text "14901234567891"
+
+  nw7 (エイリアス: codabar)
+    規格  : NW-7 (Codabar)
+    文字種: 数字(0-9)、記号(- $ : / . +)、スタート/ストップ文字(A〜D)
+    補足  : 先頭・末尾に A〜D がない場合は自動で 'A' を前後に補完して生成
+    実行例: tepra-print -barcode nw7 -text "A1234567A"
+
+【バーコード関連の共通オプション】
+  -bar-scale <N> : 最小バー幅 / 1セルのドット倍率を指定 (0 でテープ幅・DPIに応じて自動調整)
+  -caption <STR> : バーコード下(1次元)または右横(2次元)の添字を任意の文字列に変更
+  -show-text     : 2次元コード(qr / datamatrix)の右横に元テキストを印字
+  -no-text       : バーコードの添字テキストを非表示にする
+`
+	fmt.Fprint(w, examplesText)
+}
+
 func main() {
 	infoFlag := flag.Bool("info", false, "プリンタ情報と装着テープ幅を表示して終了")
 	feedFlag := flag.Bool("feed", false, "テープ送り(フィード)のみ実行して終了")
 	cutFlag := flag.Bool("cut", false, "テープカットのみ実行して終了")
 	resetFlag := flag.Bool("reset", false, "未完了ジョブの破棄(0x0c + 0x40)とUSBリセットを実行して初期化")
+	barcodeExamplesFlag := flag.Bool("barcode-examples", false, "対応バーコードの規格一覧と使用例を標準出力に表示して終了")
 	textFlag := flag.String("text", "", "印字する文字列 (未指定時は引数またはパイプ標準入力から取得)")
 
 	var barcodeType string
@@ -734,6 +795,11 @@ func main() {
 	noWaitFlag := flag.Bool("no-wait", false, "印刷・カット動作の物理完了待機をスキップする")
 	debugFlag := flag.Bool("debug", false, "送受信パケットのHEXダンプを表示")
 	flag.Parse()
+
+	if *barcodeExamplesFlag {
+		printBarcodeExamples(os.Stdout)
+		return
+	}
 
 	if *contrastFlag < -3 || *contrastFlag > 3 {
 		log.Fatal("contrast は -3 から 3 の間で指定してください")
