@@ -1,0 +1,5 @@
+/build/
+/main
+/git_publish.sh
+*.out
+*.exe
